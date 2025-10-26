@@ -1,0 +1,9 @@
+[package]
+name = "enhanced-todo"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+crossterm = "0.28.1"
+ratatui = "0.29.0"
