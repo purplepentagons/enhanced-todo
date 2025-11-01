@@ -2,5 +2,6 @@
 name = "etcore"
 
 [dependencies]
+directories = "6.0.0"
 rusqlite = "0.37.0"
 
