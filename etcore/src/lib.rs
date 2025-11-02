@@ -7,14 +7,13 @@ use std::{error::Error, result::Result};
 use rusqlite::{Connection};
 use directories::ProjectDirs;
 
-mod errors;
-use crate::errors::*;
-type AnyStaticError = Box<dyn Error>;
+pub mod errors;
+pub mod task;
 
-pub struct Task {
-	pub name: String,
-	pub contents: String
-}
+use crate::errors::*;
+use crate::task::*;
+
+type AnyStaticError = Box<dyn Error>;
 
 pub struct EnhancedTodo {
 	tasks: Connection
@@ -61,35 +60,45 @@ impl EnhancedTodo {
 		Ok(())
 	}
 
-	pub fn get_task_contents(&mut self, name: String) -> Option<String> {
-		if let Ok(contents) = self.tasks.query_row(
+	fn get_task_contents(&mut self, name: &str) -> Option<String> {
+		self.tasks.query_row(
 			"SELECT contents FROM tasks where name=?",
 			(name, ),
 			|row| row.get(1)
-		) {
-			Some(contents)
+		).ok()
+	}
+
+	pub fn get_task(&mut self, name: String) -> Option<Task> {
+		if let Some(contents) = self.get_task_contents(&name) {
+			Some(Task {name, contents})
 		} else {
 			None
 		}
 	}
 
-	pub fn get_task_names(&mut self) -> Result<Vec<String>, AnyStaticError> {
+	pub fn get_task_names(&mut self) -> Result<Vec<String>, rusqlite::Error> {
 		let mut prepared = self.tasks.prepare("SELECT name FROM tasks")?;
-		let tasks_iter = prepared.query_map(
+		let task_names = prepared.query_map(
 			(),
 			|name| name.get::<usize, String>(0)
-		)?;
-		let name_container = tasks_iter.map(|name| {
-			if let Ok(string) = name {
-				string
-			} else {
-				panic!("enhanced-todo: Task name retrieval failed.")
-			}
+		)?.map(|name| {
+			name.expect("enhanced-todo: Task name retrieval failed.")
 		}).collect();
-		Ok(name_container)
+		Ok(task_names)
 	}
 
-	pub fn add_task(&mut self, task: Task) -> Result<(), AnyStaticError> {
+	pub fn get_subtask_names(&mut self, name: &str) -> Result<Vec<String>, rusqlite::Error> {
+		let mut prepared = self.tasks.prepare("SELECT name FROM tasks where name like \"?%\"")?;
+		let task_names = prepared.query_map(
+			(name,),
+			|name| name.get::<usize, String>(0)
+		)?.map(|name| {
+			name
+		}).collect();
+		task_names
+	}
+
+	pub fn add_task(&mut self, task: Task) -> Result<(), rusqlite::Error> {
 		self.tasks.execute(
 			"INSERT INTO tasks VALUES (?, ?)",
 			(task.name, task.contents)
