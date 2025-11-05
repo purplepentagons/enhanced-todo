@@ -1,26 +1,24 @@
 use std::fmt;
-use std::error::Error;
+use std::fmt::Display;
 
 #[derive(Debug, Clone)]
-pub struct DatabaseNotFoundError;
-
-impl fmt::Display for DatabaseNotFoundError {
-	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-		write!(f, "Database not found. Are you sure it exists?")
-	}
+pub enum Error {
+	ConfigNotFoundError,
+	DatabaseNotFoundError,
+	TooDeeplyLayeredError,
+	BadColonsError
 }
 
-impl Error for DatabaseNotFoundError {}
 
+impl std::error::Error for Error {}
 
-#[derive(Debug, Clone)]
-
-pub struct ConfigNotFoundError;
-
-impl Error for ConfigNotFoundError {}
-
-impl fmt::Display for ConfigNotFoundError {
+impl Display for Error {
 	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-		write!(f, "Configuration folder not found. Are you sure it exists?")
+		match self {
+			Self::TooDeeplyLayeredError => write!(f, "enhanced-todo: Task too deeply layered. The maximum amount of layers is 256."),
+			Self::DatabaseNotFoundError => write!(f, "enhanced-todo: Database file not found."),
+			Self::ConfigNotFoundError => write!(f, "enhanced-todo: Configuration file not found."),
+			Self::BadColonsError => write!(f, "enhanced-todo: Three or more colons in a task name are not allowed.")
+		}
 	}
 }
