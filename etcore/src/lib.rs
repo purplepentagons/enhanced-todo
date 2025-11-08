@@ -74,6 +74,7 @@ impl Instance {
 		Ok(instance)
 	}
 
+	/* this could either fail or return nothing, so it returns a result */
 	fn get_task_contents(&mut self, name: &str) -> Result<String, rusqlite::Error> {
 		self.tasks.query_row(
 			"SELECT contents FROM tasks where name=?",
@@ -128,6 +129,10 @@ impl Instance {
 	}
 
 	pub fn remove_task(&mut self, name: &str) -> anyhow::Result<()> {
+		self.tasks.execute(
+			"DELETE FROM tasks WHERE name=?",
+			(name,)
+		)?;
 		Ok(())
 	}
 

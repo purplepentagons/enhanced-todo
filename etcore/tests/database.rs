@@ -58,3 +58,25 @@ fn subtasks() {
 	assert_eq!(subtask_names.get(0).unwrap(), "test task::test task 1");
 	assert_eq!(subtask_names.get(1).unwrap(), "test task::test task 2");
 }
+
+#[test]
+fn remove_task() {
+	let mut instance = Instance::initialize_in_memory().unwrap();
+
+	let task1 = Task::new("test task", "foo");
+
+	instance.add_task(&task1).unwrap();
+	instance.remove_task(&task1.name).unwrap();
+	
+	match instance.get_task(&task1.name).ok() {
+		None => (),
+		Some(_) => panic!("Task not removed.")
+	}
+}
+
+#[test]
+fn remove_nonexistent_task() {
+	let mut instance = Instance::initialize_in_memory().unwrap();
+
+	instance.remove_task("nonexistent").unwrap();
+}

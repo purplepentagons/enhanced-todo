@@ -27,6 +27,9 @@ enum Commands {
 	List {},
 	Subtasks {
 		name: String
+	},
+	Get {
+		name: String
 	}
 }
 
@@ -35,21 +38,33 @@ fn main() -> Result<()> {
 	let cli = Cli::parse();
 
 	match &cli.command {
-		Some(Commands::Add {name, contents, subtask_mode, subtask_name}) => {
+		Some(Commands::Add {
+			name, contents, subtask_mode, subtask_name
+		}) => {
 			if *subtask_mode {
 				et.add_subtask(subtask_name, &Task::new(name, contents))?;
+				println!("Successfully added task {name} into task {subtask_name}.");
 			} else {
 				et.add_task(&Task::new(name, contents))?;
+				println!("Successfully added task {name}.");
 			}
 		},
 		Some(Commands::Complete { name }) => {
-			println!("not implemented yet {name}");
+			et.remove_task(name)?;
+			println!("Successfully completed task {name}.");
 		},
 		Some(Commands::List {}) => {
 			println!("{}",et.get_task_names()?.join("\n"));
 		},
 		Some(Commands::Subtasks { name }) => {
 			println!("{}", et.get_subtask_names(name)?.join("\n"));
+		},
+		Some(Commands::Get { name }) => {
+			let message = match et.get_task(name) {
+				Ok(task) => task.name,
+				Err(e) => e.to_string()
+			};
+			println!("{message}");
 		},
 		_ => ()
 	}
