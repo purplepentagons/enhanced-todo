@@ -9,6 +9,6 @@ fn main() -> io::Result<()> {
     let result = App::default().run(&mut terminal);
     ratatui::restore();
     result */
-
+    
     Ok(())
 }

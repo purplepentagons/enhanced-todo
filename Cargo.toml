@@ -1,8 +1,7 @@
 [workspace]
-members = ["etcore", "ettui"]
+members = ["etcore", "ettui", "etcli"]
 
 [workspace.package]
 authors = ["purplepentagons"]
-version = "0.1.0"
 edition = "2024"
 license = "MIT"

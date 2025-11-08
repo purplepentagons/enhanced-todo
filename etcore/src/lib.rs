@@ -1,17 +1,16 @@
 #![allow(dead_code)]
 
-extern crate rusqlite;
-extern crate directories;
+static DATABASE_FILENAME: &str = "tasksv1.db";
 
-use std::result::Result;
 use rusqlite::{Connection};
 use directories::ProjectDirs;
+use anyhow;
 
 pub mod errors;
 pub mod task;
 
-use crate::errors::Error;
-use crate::task::*;
+pub use crate::errors::Error;
+pub use crate::task::Task;
 
 type AnyStaticError = Box<dyn std::error::Error>;
 
@@ -20,31 +19,27 @@ pub struct Instance {
 }
 
 impl Instance {
-	fn get_database_file() -> Result<std::path::PathBuf, AnyStaticError> {
+	fn get_database_file() -> anyhow::Result<std::path::PathBuf> {
 		if let Some(dirs) = ProjectDirs::from("com", "purplepentagons", "enhanced-todo") {
 			Ok(dirs
 				.data_dir()
 				.to_path_buf()
-				.join("tasksv1.db")
 			)
 		} else {
 			Err(Error::DatabaseNotFoundError)?
 		}
 	}
 
-	/* currently useless, will be used when I implement configuration */
-	pub fn get_config_folder() -> Result<std::path::PathBuf, AnyStaticError> {
-		if let Some(dirs) = ProjectDirs::from("com", "purplepentagons", "enhanced-todo") {
-			Ok(dirs
-				.config_dir()
-				.to_path_buf()
-			)
-		} else {
-			Err(Error::ConfigNotFoundError)?
+	fn create_database_file(path: &std::path::PathBuf) -> anyhow::Result<()> {
+		std::fs::create_dir_all(path)?;
+		let file_path = path.join(DATABASE_FILENAME);
+		if !std::path::Path::exists(&file_path) {
+			std::fs::File::create(file_path)?;
 		}
+		Ok(())
 	}
 
-	fn create_database(&mut self) -> Result<(), rusqlite::Error> {
+	fn create_database(&mut self) -> Result<(), anyhow::Error> {
 		self.tasks.execute(
 			"CREATE TABLE IF NOT EXISTS tasks (
 				name 	 TEXT,
@@ -55,9 +50,13 @@ impl Instance {
 		Ok(())
 	}
 
-	pub fn initialize() -> Result<Self, AnyStaticError> {
-		let database_location = Instance::get_database_file();
-		let connection = Connection::open(database_location?)?;
+	pub fn initialize() -> anyhow::Result<Self> {
+		let database_location = Instance::get_database_file()?;
+		Self::create_database_file(&database_location)?;
+		let connection = Connection::open(
+			&database_location
+			.join(DATABASE_FILENAME)
+		)?;
 
 		let mut instance = Instance { tasks: connection };
 		instance.create_database()?;
@@ -66,7 +65,7 @@ impl Instance {
 	}
 
 	/* for tests */
-	pub fn initialize_in_memory() -> Result<Self, rusqlite::Error> {
+	pub fn initialize_in_memory() -> anyhow::Result<Self> {
 		let connection = Connection::open_in_memory()?;
 
 		let mut instance = Instance { tasks: connection };
@@ -80,42 +79,46 @@ impl Instance {
 			"SELECT contents FROM tasks where name=?",
 			(name, ),
 			|row| row.get::<usize, String>(0)
-		)
+		).into()
 	}
 
-	pub fn get_task(&mut self, name: &str) -> Result<Task, rusqlite::Error> {
+	pub fn get_task(&mut self, name: &str) -> anyhow::Result<Task> {
 		match self.get_task_contents(&name) {
 			Ok(contents) => Ok(Task::new(name, &contents)),
-			Err(error) => Err(error)
+			Err(error) => Err(error.into())
 		}
 	}
 
-	pub fn get_task_names(&mut self) -> Result<Vec<String>, rusqlite::Error> {
+	pub fn get_task_names(&mut self) -> anyhow::Result<Vec<String>> {
 		let mut prepared = self.tasks.prepare("SELECT name FROM tasks ORDER BY name ASC")?;
-		let task_names = prepared.query_map(
+		let rows = prepared.query_map(
 			(),
 			|name| name.get::<usize, String>(0)
-		)?.map(|name| {
-			name.expect("enhanced-todo: Task name retrieval failed.")
-		}).collect();
+		)?;
+		let mut task_names = Vec::new();
+		for name in rows {
+			task_names.push(name?);
+		}
 		Ok(task_names)
 	}
 
-	pub fn get_subtask_names(&mut self, name: &str) -> Result<Vec<String>, rusqlite::Error> {
+	pub fn get_subtask_names(&mut self, name: &str) -> anyhow::Result<Vec<String>> {
 		let mut prepared = self.tasks.prepare("SELECT name FROM tasks WHERE name LIKE format(\"%s::%%\", ?) ORDER BY name ASC")?;
-		let task_names = prepared.query_map(
+		let rows = prepared.query_map(
 			(name, ),
 			|name| name.get::<usize, String>(0)
-		)?.map(|name| {
-			name
-		}).collect();
-		task_names
+		)?;
+		let mut task_names = Vec::new();
+		for name in rows {
+			task_names.push(name?);
+		}
+		Ok(task_names)
 	}
 
-	pub fn add_task(&mut self, task: &Task) -> Result<(), AnyStaticError> {
+	pub fn add_task(&mut self, task: &Task) -> anyhow::Result<()> {
 		if let Some(_) = task.name.find(":::") {
 			/* rust truly is beautiful */
-			return Err(Box::new(Error::BadColonsError))
+			return Err(Error::BadColonsError.into())
 		}
 		self.tasks.execute(
 			"INSERT INTO tasks VALUES (?, ?)",
@@ -124,8 +127,12 @@ impl Instance {
 		Ok(())
 	}
 
+	pub fn remove_task(&mut self, name: &str) -> anyhow::Result<()> {
+		Ok(())
+	}
+
 	/* for convenience */
-	pub fn add_subtask(&mut self, name: &str, task: &Task) -> Result<(), AnyStaticError> {
+	pub fn add_subtask(&mut self, name: &str, task: &Task) -> anyhow::Result<()> {
 		let cloned_name = name.to_string();
 		let subtask_name = cloned_name + "::" + &task.name;
 		self.add_task(

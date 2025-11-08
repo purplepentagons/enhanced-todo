@@ -42,7 +42,7 @@ fn task_names() {
 }
 
 #[test]
-fn add_subtask() {
+fn subtasks() {
 	let mut instance = Instance::initialize_in_memory().unwrap();
 
 	let task1 = Task::new("test task", "foo");
