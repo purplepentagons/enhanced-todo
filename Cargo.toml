@@ -1,5 +1,6 @@
 [workspace]
 members = ["etcore", "ettui", "etcli"]
+resolver = "3"
 
 [workspace.package]
 authors = ["purplepentagons"]

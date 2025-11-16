@@ -4,7 +4,7 @@ static DATABASE_FILENAME: &str = "tasksv1.db";
 
 use rusqlite::{Connection};
 use directories::ProjectDirs;
-use anyhow;
+use anyhow::anyhow;
 
 pub mod errors;
 pub mod task;
@@ -86,7 +86,7 @@ impl Instance {
 	pub fn get_task(&mut self, name: &str) -> anyhow::Result<Task> {
 		match self.get_task_contents(&name) {
 			Ok(contents) => Ok(Task::new(name, &contents)),
-			Err(error) => Err(error.into())
+			Err(_) => Err(anyhow!("Unable to retrieve task."))
 		}
 	}
 
